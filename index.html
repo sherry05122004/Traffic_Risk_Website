@@ -1,0 +1,2342 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>臺灣交通事故風險分析平台</title>
+
+    <!-- Leaflet 地圖 -->
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- 研究數據 -->
+    <script src="./data.js"></script>
+
+    <style>
+
+        /* =====================================
+           1. 全域設定
+        ===================================== */
+
+        :root {
+            --primary: #19384d;
+            --primary-light: #315c75;
+            --background: #f1f5f8;
+            --white: #ffffff;
+            --text: #243746;
+            --muted: #718392;
+            --border: #e2e9ef;
+            --shadow: 0 4px 18px rgba(25, 56, 77, 0.06);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--background);
+            color: var(--text);
+            font-family: "Microsoft JhengHei",
+                         "Noto Sans TC",
+                         Arial,
+                         sans-serif;
+            line-height: 1.6;
+        }
+
+        button,
+        select {
+            font-family: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        /* =====================================
+           2. 頁首
+        ===================================== */
+
+        .header {
+            background: linear-gradient(
+                115deg,
+                #142e42,
+                #28536c
+            );
+            color: white;
+            padding: 35px 40px;
+            border-bottom: 4px solid #6d9bb5;
+        }
+
+        .header-inner {
+            max-width: 1450px;
+            margin: auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .header h1 {
+            margin: 0 0 6px;
+            font-size: 30px;
+            font-weight: 700;
+            letter-spacing: 2px;
+        }
+
+        .header .english {
+            font-size: 12px;
+            letter-spacing: 2px;
+            color: #c0d5e3;
+            margin: 0;
+        }
+
+        .header-tag {
+            border: 1px solid rgba(255,255,255,0.25);
+            background: rgba(255,255,255,0.08);
+            padding: 9px 18px;
+            border-radius: 6px;
+            font-size: 13px;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+
+        /* =====================================
+           3. 主要內容
+        ===================================== */
+
+        .container {
+            max-width: 1450px;
+            margin: auto;
+            padding: 28px 32px;
+        }
+
+        .intro {
+            margin-bottom: 22px;
+        }
+
+        .intro h2 {
+            font-size: 21px;
+            margin: 0 0 5px;
+        }
+
+        .intro p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        /* =====================================
+           4. 研究概況卡片
+        ===================================== */
+
+        .overview {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin-bottom: 22px;
+        }
+
+        .overview-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px 24px;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            box-shadow: var(--shadow);
+        }
+
+        .overview-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 12px;
+            background: #eaf1f6;
+            color: var(--primary-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .overview-icon svg {
+            width: 27px;
+            height: 27px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .overview-label {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .overview-number {
+            font-size: 30px;
+            font-weight: 700;
+            color: var(--primary);
+            line-height: 1.3;
+        }
+
+        .overview-unit {
+            font-size: 12px;
+            font-weight: normal;
+            color: var(--muted);
+            margin-left: 5px;
+        }
+
+        /* =====================================
+           5. 通用卡片
+        ===================================== */
+
+        .card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .card-header h2 {
+            margin: 0;
+            font-size: 18px;
+            color: var(--primary);
+        }
+
+        .card-header p {
+            margin: 5px 0 0;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title::before {
+            content: "";
+            display: inline-block;
+            width: 4px;
+            height: 19px;
+            background: #477d9b;
+            border-radius: 3px;
+        }
+
+        /* =====================================
+           6. 查詢條件
+        ===================================== */
+
+        .filter-card {
+            margin-bottom: 24px;
+        }
+
+        .filters {
+            display: grid;
+            grid-template-columns: 1fr 1.3fr 1fr 140px;
+            align-items: end;
+            gap: 20px;
+            padding: 20px 24px 25px;
+        }
+
+        .filter-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #526777;
+            margin-bottom: 8px;
+        }
+
+        select {
+            width: 100%;
+            height: 44px;
+            padding: 0 12px;
+            background: #f8fafc;
+            border: 1px solid #d6e0e8;
+            border-radius: 7px;
+            color: var(--text);
+            font-size: 14px;
+            outline: none;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        select:hover {
+            border-color: #86a9bf;
+        }
+
+        select:focus {
+            border-color: #477d9b;
+            box-shadow: 0 0 0 3px rgba(71,125,155,0.12);
+        }
+
+        .search-button {
+            width: 100%;
+            height: 44px;
+            border: none;
+            border-radius: 7px;
+            background: var(--primary);
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            transition: 0.2s;
+        }
+
+        .search-button:hover {
+            background: #315c75;
+        }
+
+        .search-button svg {
+            width: 17px;
+            height: 17px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+        }
+
+        /* =====================================
+           7. 地圖與結果雙欄
+        ===================================== */
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            gap: 24px;
+            align-items: stretch;
+            margin-bottom: 24px;
+        }
+
+        .map-card {
+            min-width: 0;
+        }
+
+        .map-wrapper {
+            padding: 18px;
+        }
+
+        #map {
+            width: 100%;
+            height: 490px;
+            background: #eaf1f5;
+            border-radius: 8px;
+            border: 1px solid #dce6ed;
+            z-index: 1;
+        }
+
+        .map-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .map-status {
+            font-size: 13px;
+            color: #527185;
+        }
+
+        .reset-button {
+            border: 1px solid #d7e1e9;
+            background: white;
+            color: #46667c;
+            border-radius: 5px;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .reset-button:hover {
+            background: #edf3f7;
+        }
+
+        /* =====================================
+           8. 地圖圖例
+        ===================================== */
+
+        .legend {
+            padding: 0 18px 20px;
+        }
+
+        .legend-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #536b7c;
+            margin-bottom: 8px;
+        }
+
+        .legend-colors {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            overflow: hidden;
+            border-radius: 4px;
+        }
+
+        .legend-colors span {
+            height: 12px;
+        }
+
+        .legend-values {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            margin-top: 5px;
+            font-size: 11px;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        .legend-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 6px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .legend-note {
+            font-size: 11px;
+            color: var(--muted);
+            margin: 9px 0 0;
+        }
+
+        /* =====================================
+           9. 縣市分析結果
+        ===================================== */
+
+        .result-content {
+            padding: 24px;
+        }
+
+        .result-label {
+            font-size: 12px;
+            color: var(--muted);
+            letter-spacing: 1px;
+        }
+
+        .county-name {
+            font-size: 34px;
+            font-weight: 700;
+            color: var(--primary);
+            margin: 3px 0 12px;
+        }
+
+        .result-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .result-tag {
+            padding: 5px 12px;
+            background: #edf3f7;
+            color: #527185;
+            border-radius: 5px;
+            font-size: 12px;
+        }
+
+        .score-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-bottom: 26px;
+        }
+
+        .score-card {
+            background: #f4f7fa;
+            border: 1px solid #e5edf3;
+            border-radius: 9px;
+            padding: 20px 16px;
+        }
+
+        .score-label {
+            font-size: 12px;
+            color: #627a8b;
+            font-weight: 600;
+        }
+
+        .score-value {
+            font-size: 34px;
+            color: var(--primary);
+            font-weight: 700;
+            margin: 7px 0 3px;
+            line-height: 1.3;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .score-unit {
+            font-size: 13px;
+            color: var(--muted);
+            font-weight: normal;
+        }
+
+        .score-description {
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .score-track {
+            height: 6px;
+            background: #dce6ed;
+            border-radius: 10px;
+            margin-top: 13px;
+            overflow: hidden;
+        }
+
+        .score-progress {
+            height: 100%;
+            width: 0;
+            border-radius: 10px;
+            background: #477d9b;
+            transition: width 0.4s ease;
+        }
+
+        /* =====================================
+           10. 前三大風險肇因
+        ===================================== */
+
+        .causes-section {
+            border-top: 1px solid var(--border);
+            padding-top: 22px;
+        }
+
+        .causes-section h3 {
+            margin: 0;
+            font-size: 17px;
+            color: var(--primary);
+        }
+
+        .causes-subtitle {
+            font-size: 12px;
+            color: var(--muted);
+            margin: 4px 0 16px;
+        }
+
+        #top3 {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 0;
+            margin: 0;
+            list-style: none;
+        }
+
+        .cause-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: #f8fafc;
+            border: 1px solid #e4ebf1;
+            border-radius: 8px;
+            padding: 15px;
+            min-height: 76px;
+        }
+
+        .cause-rank {
+            width: 42px;
+            height: 42px;
+            flex-shrink: 0;
+            border-radius: 7px;
+            background: #e4edf4;
+            color: #315c75;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 19px;
+            font-weight: 700;
+        }
+
+        .cause-item:first-child .cause-rank {
+            background: #315c75;
+            color: white;
+        }
+
+        .cause-info {
+            flex: 1;
+        }
+
+        .cause-rank-label {
+            font-size: 10px;
+            color: var(--muted);
+            letter-spacing: 1px;
+        }
+
+        .cause-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text);
+            margin-top: 2px;
+        }
+
+        .analysis-note {
+            margin-top: 20px;
+            padding: 13px 15px;
+            background: #f2f6f9;
+            border-left: 3px solid #7196ad;
+            border-radius: 0 5px 5px 0;
+            color: #627a8b;
+            font-size: 12px;
+        }
+
+        .empty-message {
+            color: var(--muted);
+            font-size: 13px;
+            padding: 20px 0;
+        }
+
+        /* =====================================
+           11. 全臺風險排名
+        ===================================== */
+
+        .ranking-card {
+            margin-bottom: 24px;
+        }
+
+        .ranking-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .ranking-content {
+            padding: 20px 24px 25px;
+        }
+
+        .ranking-column-header {
+            display: grid;
+            grid-template-columns: 45px 80px 1fr 75px;
+            gap: 12px;
+            padding: 0 10px 12px;
+            border-bottom: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .ranking-column-header span:last-child {
+            text-align: right;
+        }
+
+        .ranking-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-top: 10px;
+            max-height: 570px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .ranking-row {
+            display: grid;
+            grid-template-columns: 45px 80px 1fr 75px;
+            align-items: center;
+            gap: 12px;
+            padding: 10px;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.15s;
+            width: 100%;
+            text-align: left;
+            background: white;
+            color: inherit;
+            font-size: 13px;
+        }
+
+        .ranking-row:hover {
+            background: #f0f5f8;
+        }
+
+        .ranking-row.active {
+            background: #eaf1f6;
+            border-color: #b5cbd9;
+        }
+
+        .ranking-number {
+            font-size: 12px;
+            font-weight: 600;
+            color: #718392;
+        }
+
+        .ranking-county {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .ranking-track {
+            height: 15px;
+            background: #edf1f5;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .ranking-bar {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.4s ease;
+        }
+
+        .ranking-score {
+            font-size: 13px;
+            font-weight: 600;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* =====================================
+           12. 頁尾
+        ===================================== */
+
+        .footer {
+            text-align: center;
+            padding: 25px 15px;
+            color: #82929f;
+            border-top: 1px solid #dfe7ed;
+            font-size: 12px;
+        }
+
+        .footer strong {
+            color: #526e81;
+        }
+
+        /* =====================================
+           13. Leaflet 樣式
+        ===================================== */
+
+        .leaflet-container {
+            font-family: "Microsoft JhengHei",
+                         Arial,
+                         sans-serif;
+        }
+
+        .leaflet-tooltip {
+            background: white;
+            border: 1px solid #dce5eb;
+            border-radius: 6px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.12);
+            color: #19384d;
+            font-size: 13px;
+            padding: 8px 12px;
+        }
+
+        .leaflet-control-zoom a {
+            color: #315c75 !important;
+        }
+
+        /* =====================================
+           14. 響應式版面
+        ===================================== */
+
+        @media (max-width: 1100px) {
+
+            .dashboard {
+                grid-template-columns: 1fr 1fr;
+                gap: 18px;
+            }
+
+            .container {
+                padding: 24px 20px;
+            }
+
+            .score-value {
+                font-size: 28px;
+            }
+
+            .score-card {
+                padding: 16px 12px;
+            }
+
+            .filters {
+                gap: 12px;
+            }
+
+        }
+
+        @media (max-width: 850px) {
+
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+
+            .filters {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .header {
+                padding: 25px 20px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .header-tag {
+                display: none;
+            }
+
+            #map {
+                height: 470px;
+            }
+
+            .overview-card {
+                padding: 15px;
+                gap: 10px;
+            }
+
+            .overview-icon {
+                width: 40px;
+                height: 40px;
+            }
+
+        }
+
+        @media (max-width: 550px) {
+
+            .container {
+                padding: 18px 12px;
+            }
+
+            .header h1 {
+                font-size: 21px;
+                letter-spacing: 0;
+            }
+
+            .header .english {
+                font-size: 9px;
+                letter-spacing: 1px;
+            }
+
+            .overview {
+                gap: 8px;
+            }
+
+            .overview-card {
+                padding: 12px 10px;
+                display: block;
+            }
+
+            .overview-icon {
+                display: none;
+            }
+
+            .overview-label {
+                font-size: 11px;
+            }
+
+            .overview-number {
+                font-size: 24px;
+            }
+
+            .overview-unit {
+                font-size: 10px;
+            }
+
+            .filters {
+                grid-template-columns: 1fr;
+                padding: 16px;
+            }
+
+            .card-header {
+                padding: 17px;
+            }
+
+            .result-content {
+                padding: 17px;
+            }
+
+            .county-name {
+                font-size: 28px;
+            }
+
+            .score-grid {
+                gap: 10px;
+            }
+
+            .score-value {
+                font-size: 27px;
+            }
+
+            #map {
+                height: 400px;
+            }
+
+            .legend-values {
+                font-size: 9px;
+            }
+
+            .ranking-content {
+                padding: 15px 10px;
+            }
+
+            .ranking-row,
+            .ranking-column-header {
+                grid-template-columns: 26px 57px 1fr 55px;
+                gap: 7px;
+                padding-left: 5px;
+                padding-right: 5px;
+            }
+
+            .ranking-county,
+            .ranking-score {
+                font-size: 11px;
+            }
+
+            .ranking-header {
+                display: block;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <!-- =====================================
+         頁首
+    ====================================== -->
+
+    <header class="header">
+
+        <div class="header-inner">
+
+            <div>
+                <h1>臺灣交通事故風險分析平台</h1>
+
+                <p class="english">
+                    TAIWAN TRAFFIC ACCIDENT RISK ANALYSIS
+                </p>
+            </div>
+
+            <div class="header-tag">
+                CRITIC–TOPSIS 風險評估
+            </div>
+
+        </div>
+
+    </header>
+
+
+    <main class="container">
+
+        <!-- 研究介紹 -->
+
+        <section class="intro">
+
+            <h2>交通事故風險評估儀表板</h2>
+
+            <p>
+                透過多準則決策分析，掌握各縣市交通事故風險分布與主要肇因。
+            </p>
+
+        </section>
+
+
+        <!-- =====================================
+             研究概況
+        ====================================== -->
+
+        <section class="overview">
+
+            <div class="overview-card">
+
+                <div class="overview-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/>
+                        <path d="M9 3v15M15 6v15"/>
+                    </svg>
+
+                </div>
+
+                <div>
+                    <div class="overview-label">評估範圍</div>
+
+                    <div class="overview-number">
+                        22<span class="overview-unit">縣市</span>
+                    </div>
+                </div>
+
+            </div>
+
+
+            <div class="overview-card">
+
+                <div class="overview-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <rect x="4" y="3" width="16" height="18" rx="2"/>
+                        <path d="M8 8h8M8 12h8M8 16h5"/>
+                    </svg>
+
+                </div>
+
+                <div>
+                    <div class="overview-label">交通事故肇因</div>
+
+                    <div class="overview-number">
+                        13<span class="overview-unit">項準則</span>
+                    </div>
+                </div>
+
+            </div>
+
+
+            <div class="overview-card">
+
+                <div class="overview-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                    </svg>
+
+                </div>
+
+                <div>
+                    <div class="overview-label">評估情境</div>
+
+                    <div class="overview-number">
+                        8<span class="overview-unit">組分析</span>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             查詢條件
+        ====================================== -->
+
+        <section class="card filter-card">
+
+            <div class="card-header">
+
+                <h2 class="section-title">風險評估條件</h2>
+
+                <p>選擇欲分析的縣市、交通工具及評估面向</p>
+
+            </div>
+
+
+            <div class="filters">
+
+                <!-- 縣市 -->
+
+                <div class="filter-group">
+
+                    <label for="county">評估縣市</label>
+
+                    <select id="county">
+
+                        <option>臺北市</option>
+                        <option>新北市</option>
+                        <option>基隆市</option>
+                        <option>桃園市</option>
+                        <option>新竹市</option>
+                        <option>新竹縣</option>
+                        <option>苗栗縣</option>
+                        <option>臺中市</option>
+                        <option>彰化縣</option>
+                        <option>南投縣</option>
+                        <option>雲林縣</option>
+                        <option>嘉義市</option>
+                        <option selected>嘉義縣</option>
+                        <option>臺南市</option>
+                        <option>高雄市</option>
+                        <option>屏東縣</option>
+                        <option>宜蘭縣</option>
+                        <option>花蓮縣</option>
+                        <option>臺東縣</option>
+                        <option>澎湖縣</option>
+                        <option>金門縣</option>
+                        <option>連江縣</option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- 交通工具 -->
+
+                <div class="filter-group">
+
+                    <label for="vehicle">交通工具</label>
+
+                    <select id="vehicle">
+
+                        <option value="all">
+                            整體（機車、汽車及自行車）
+                        </option>
+
+                        <option value="motorcycle">機車</option>
+
+                        <option value="car">汽車</option>
+
+                        <option value="bicycle">自行車</option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- 評估面向 -->
+
+                <div class="filter-group">
+
+                    <label for="metric">評估面向</label>
+
+                    <select id="metric">
+
+                        <option value="accident">傷亡事故件數</option>
+
+                        <option value="death">死亡人數</option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- 查詢按鈕 -->
+
+                <button type="button"
+                        class="search-button"
+                        onclick="searchRisk()">
+
+                    <svg viewBox="0 0 24 24">
+                        <circle cx="10" cy="10" r="6"/>
+                        <path d="M15 15l6 6"/>
+                    </svg>
+
+                    查詢分析
+
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             地圖及縣市分析結果
+        ====================================== -->
+
+        <section class="dashboard">
+
+
+            <!-- 左側：臺灣地圖 -->
+
+            <div class="card map-card">
+
+                <div class="card-header">
+
+                    <h2 class="section-title">全臺交通事故風險分布</h2>
+
+                    <p>點擊地圖上的縣市，查看該地區的風險評估結果</p>
+
+                </div>
+
+
+                <div class="map-wrapper">
+
+                    <div class="map-toolbar">
+
+                        <span class="map-status" id="mapStatus">
+                            地圖載入中...
+                        </span>
+
+                        <button class="reset-button"
+                                type="button"
+                                onclick="resetMap()">
+
+                            重設地圖
+
+                        </button>
+
+                    </div>
+
+                    <div id="map"></div>
+
+                </div>
+
+
+                <!-- 地圖圖例 -->
+
+                <div class="legend">
+
+                    <div class="legend-title">
+                        綜合績效值 CC* 分布
+                    </div>
+
+                    <div class="legend-colors">
+
+                        <span style="background:#dce8f0"></span>
+
+                        <span style="background:#a9c4d5"></span>
+
+                        <span style="background:#efcf91"></span>
+
+                        <span style="background:#dd9b57"></span>
+
+                        <span style="background:#b85c40"></span>
+
+                    </div>
+
+                    <div class="legend-values">
+
+                        <span>0–0.2</span>
+                        <span>0.2–0.4</span>
+                        <span>0.4–0.6</span>
+                        <span>0.6–0.8</span>
+                        <span>0.8–1.0</span>
+
+                    </div>
+
+                    <div class="legend-labels">
+
+                        <span>較低風險</span>
+
+                        <span>較高風險</span>
+
+                    </div>
+
+                    <p class="legend-note">
+                        色階為視覺化等距分組，非官方交通事故風險分級標準。
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <!-- 右側：分析結果 -->
+
+            <div class="card">
+
+                <div class="card-header">
+
+                    <h2 class="section-title">縣市風險分析結果</h2>
+
+                    <p>CRITIC–TOPSIS 綜合評估與主要風險肇因</p>
+
+                </div>
+
+
+                <div class="result-content">
+
+                    <div class="result-label">
+                        目前分析縣市
+                    </div>
+
+                    <div class="county-name" id="resultCounty">
+                        --
+                    </div>
+
+
+                    <div class="result-tags">
+
+                        <span class="result-tag" id="resultVehicle">
+                            --
+                        </span>
+
+                        <span class="result-tag" id="resultMetric">
+                            --
+                        </span>
+
+                    </div>
+
+
+                    <!-- 績效值與排名 -->
+
+                    <div class="score-grid">
+
+                        <div class="score-card">
+
+                            <div class="score-label">
+                                綜合績效值 CC*
+                            </div>
+
+                            <div class="score-value" id="scoreValue">
+                                --
+                            </div>
+
+                            <div class="score-description">
+                                數值越高代表相對風險越高
+                            </div>
+
+                            <div class="score-track">
+
+                                <div class="score-progress"
+                                     id="scoreProgress">
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="score-card">
+
+                            <div class="score-label">
+                                全臺風險排名
+                            </div>
+
+                            <div class="score-value">
+
+                                <span id="rankValue">--</span>
+
+                                <span class="score-unit">/ 22</span>
+
+                            </div>
+
+                            <div class="score-description">
+                                第 1 名代表相對風險最高
+                            </div>
+
+                            <div class="score-track">
+
+                                <div class="score-progress"
+                                     id="rankProgress">
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- 前三大風險肇因 -->
+
+                    <div class="causes-section">
+
+                        <h3 class="section-title">
+                            前三大風險肇因
+                        </h3>
+
+                        <p class="causes-subtitle">
+                            依據 CRITIC 加權決策矩陣進行排序
+                        </p>
+
+                        <ol id="top3"></ol>
+
+                    </div>
+
+
+                    <div class="analysis-note" id="analysisNote">
+
+                        請選擇評估條件以查看分析結果。
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             全臺風險排名
+        ====================================== -->
+
+        <section class="card ranking-card">
+
+            <div class="card-header ranking-header">
+
+                <div>
+
+                    <h2 class="section-title">
+                        全臺各縣市交通事故風險排名
+                    </h2>
+
+                    <p>
+                        依綜合績效值由高至低排列，點擊縣市可切換分析結果
+                    </p>
+
+                </div>
+
+                <span class="result-tag" id="rankingTag">
+                    --
+                </span>
+
+            </div>
+
+
+            <div class="ranking-content">
+
+                <div class="ranking-column-header">
+
+                    <span>排名</span>
+
+                    <span>縣市</span>
+
+                    <span>相對風險分布</span>
+
+                    <span>CC*</span>
+
+                </div>
+
+                <div class="ranking-list" id="rankingList"></div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <!-- 頁尾 -->
+
+    <footer class="footer">
+
+        <strong>臺灣交通事故風險分析平台</strong>
+
+        <p>
+            CRITIC–TOPSIS 多準則決策分析 |
+            22 縣市 · 13 項肇因 · 8 組評估情境
+        </p>
+
+    </footer>
+
+
+    <script>
+
+        // =====================================
+        // 1. 基本設定
+        // =====================================
+
+        const causeNames = [
+
+            "轉彎迴轉與路權讓車不當",
+            "危險及違法駕駛行為",
+            "行車操作疏失與車輛機件故障",
+            "道路設施缺失與緊急車輛避讓不當",
+            "駕駛人身心狀態不佳",
+            "貨物裝載不當",
+            "起步及車門開關不當",
+            "燈光使用不當與闖紅燈",
+            "蛇行與閃避不當",
+            "違反號誌",
+            "違反標誌標線禁制",
+            "未遵守交通指揮",
+            "其他零星肇因"
+
+        ];
+
+
+        const vehicleLabels = {
+
+            all: "整體交通工具",
+            motorcycle: "機車",
+            car: "汽車",
+            bicycle: "自行車"
+
+        };
+
+
+        const metricLabels = {
+
+            accident: "傷亡事故件數",
+            death: "死亡人數"
+
+        };
+
+
+        let map = null;
+
+        let countyLayer = null;
+
+        let selectedLayer = null;
+
+        let initialMapBounds = null;
+
+        let mapError = "";
+
+
+        // =====================================
+        // 2. 取得目前查詢條件
+        // =====================================
+
+        function getSelection() {
+
+            return {
+
+                county: document.getElementById("county").value,
+
+                vehicle: document.getElementById("vehicle").value,
+
+                metric: document.getElementById("metric").value
+
+            };
+
+        }
+
+
+        // =====================================
+        // 3. 依績效值決定地圖顏色
+        // =====================================
+
+        function getRiskColor(score) {
+
+            if (!Number.isFinite(score)) {
+                return "#d1d5db";
+            }
+
+            if (score >= 0.8) {
+                return "#b85c40";
+            }
+
+            if (score >= 0.6) {
+                return "#dd9b57";
+            }
+
+            if (score >= 0.4) {
+                return "#efcf91";
+            }
+
+            if (score >= 0.2) {
+                return "#a9c4d5";
+            }
+
+            return "#dce8f0";
+
+        }
+
+
+        // =====================================
+        // 4. 取得地圖縣市名稱
+        // =====================================
+
+        function getCountyName(feature) {
+
+            const p = feature.properties || {};
+
+            return String(
+
+                p.COUNTYNAME ||
+                p.countyname ||
+                p.name ||
+                ""
+
+            ).replace(/台/g, "臺").trim();
+
+        }
+
+
+        // =====================================
+        // 5. 地圖顏色設定
+        // =====================================
+
+        function getCountyStyle(feature) {
+
+            const county = getCountyName(feature);
+
+            const selection = getSelection();
+
+            const record =
+                window.riskData?.[selection.vehicle]
+                                ?.[selection.metric]
+                                ?.[county];
+
+            const selected = county === selection.county;
+
+            return {
+
+                color: selected ? "#19384d" : "#ffffff",
+
+                weight: selected ? 3 : 1.4,
+
+                opacity: 1,
+
+                fillColor: getRiskColor(record?.score),
+
+                fillOpacity: selected ? 1 : 0.88
+
+            };
+
+        }
+
+
+        // =====================================
+        // 6. 更新地圖
+        // =====================================
+
+        function updateMap() {
+
+            const selection = getSelection();
+
+            const status = document.getElementById("mapStatus");
+
+            if (mapError) {
+
+                status.textContent = mapError;
+
+                return;
+
+            }
+
+            if (!countyLayer) {
+
+                status.textContent = "地圖載入中...";
+
+                return;
+
+            }
+
+            selectedLayer = null;
+
+            countyLayer.eachLayer(function(layer) {
+
+                const county = getCountyName(layer.feature);
+
+                layer.setStyle(
+                    getCountyStyle(layer.feature)
+                );
+
+                if (county === selection.county) {
+
+                    selectedLayer = layer;
+
+                }
+
+            });
+
+
+            if (selectedLayer) {
+
+                selectedLayer.bringToFront();
+
+            }
+
+
+            status.textContent =
+                "目前選擇：" + selection.county;
+
+        }
+
+
+        // =====================================
+        // 7. 切換縣市
+        // =====================================
+
+        function selectCounty(county) {
+
+            const countySelect =
+                document.getElementById("county");
+
+            const exists = Array.from(countySelect.options)
+
+                .some(option => option.value === county);
+
+            if (!exists) {
+
+                return;
+
+            }
+
+            countySelect.value = county;
+
+            searchRisk();
+
+        }
+
+
+        // =====================================
+        // 8. 查詢風險資料
+        // =====================================
+
+        function searchRisk() {
+
+            const selection = getSelection();
+
+            const county = selection.county;
+
+            const vehicle = selection.vehicle;
+
+            const metric = selection.metric;
+
+            const top3 = document.getElementById("top3");
+
+            const note = document.getElementById("analysisNote");
+
+            top3.innerHTML = "";
+
+
+            // 顯示目前查詢條件
+
+            document.getElementById("resultCounty")
+                .textContent = county;
+
+            document.getElementById("resultVehicle")
+                .textContent = vehicleLabels[vehicle];
+
+            document.getElementById("resultMetric")
+                .textContent = metricLabels[metric];
+
+
+            // 清除上一次的數值
+
+            document.getElementById("scoreValue")
+                .textContent = "--";
+
+            document.getElementById("rankValue")
+                .textContent = "--";
+
+            document.getElementById("scoreProgress")
+                .style.width = "0%";
+
+            document.getElementById("rankProgress")
+                .style.width = "0%";
+
+
+            // 檢查資料是否成功載入
+
+            if (!window.riskData || !window.weightedData) {
+
+                note.textContent =
+                    "研究資料載入失敗，請確認 data.js 是否正確。";
+
+                document.getElementById("rankingList")
+                    .innerHTML = "";
+
+                return;
+
+            }
+
+
+            // 讀取綜合績效值與排名
+
+            const record =
+                window.riskData[vehicle]?.[metric]?.[county];
+
+
+            // 讀取加權決策矩陣
+
+            const weights =
+                window.weightedData[vehicle]?.[metric]?.[county];
+
+
+            // 檢查綜合評估資料
+
+            if (!record) {
+
+                note.textContent =
+                    "此組合尚未匯入綜合評估資料。";
+
+                updateMap();
+
+                updateRanking();
+
+                return;
+
+            }
+
+
+            // 顯示綜合績效值
+
+            document.getElementById("scoreValue")
+                .textContent = record.score.toFixed(4);
+
+
+            // 顯示全臺排名
+
+            document.getElementById("rankValue")
+                .textContent = String(record.rank).padStart(2, "0");
+
+
+            // 更新績效值進度條
+
+            document.getElementById("scoreProgress")
+                .style.width =
+                    Math.max(0, Math.min(100, record.score * 100))
+                    + "%";
+
+            document.getElementById("scoreProgress")
+                .style.background = getRiskColor(record.score);
+
+
+            // 更新排名進度條
+
+            document.getElementById("rankProgress")
+                .style.width =
+                    ((22 - record.rank) / 21 * 100) + "%";
+
+
+            // 檢查加權決策矩陣
+
+            if (!Array.isArray(weights) || weights.length !== 13) {
+
+                note.textContent =
+                    "此組合尚未匯入完整的13項肇因資料。";
+
+                updateMap();
+
+                updateRanking();
+
+                return;
+
+            }
+
+
+            // 將加權值對應至肇因名稱
+
+            const causes = weights.map(function(value, index) {
+
+                return {
+
+                    name: causeNames[index],
+
+                    value: value,
+
+                    index: index
+
+                };
+
+            });
+
+
+            // 依加權值排序
+            // 排除加權值為0的肇因，避免顯示不存在的主要肇因
+
+            const ranked = causes
+
+                .filter(item =>
+                    Number.isFinite(item.value) &&
+                    item.value > 0
+                )
+
+                .sort(function(a, b) {
+
+                    return b.value - a.value ||
+                           a.index - b.index;
+
+                })
+
+                .slice(0, 3);
+
+
+            // 顯示前三大風險肇因
+
+            if (ranked.length === 0) {
+
+                const li = document.createElement("li");
+
+                li.className = "empty-message";
+
+                li.textContent =
+                    "此評估情境下無非零加權肇因。";
+
+                top3.appendChild(li);
+
+            } else {
+
+                ranked.forEach(function(item, index) {
+
+                    const li = document.createElement("li");
+
+                    li.className = "cause-item";
+
+                    li.innerHTML = `
+
+                        <div class="cause-rank">
+
+                            ${String(index + 1).padStart(2, "0")}
+
+                        </div>
+
+                        <div class="cause-info">
+
+                            <div class="cause-rank-label">
+
+                                第 ${index + 1} 順位
+
+                            </div>
+
+                            <div class="cause-name">
+
+                                ${item.name}
+
+                            </div>
+
+                        </div>
+
+                    `;
+
+                    top3.appendChild(li);
+
+                });
+
+            }
+
+
+            // 顯示分析摘要
+
+            if (ranked.length > 0) {
+
+                note.textContent =
+
+                    county + "於「" +
+
+                    vehicleLabels[vehicle] + "－" +
+
+                    metricLabels[metric] +
+
+                    "」評估情境中，風險排名為全臺第 " +
+
+                    record.rank + " 名，" +
+
+                    "加權值最高的肇因為「" +
+
+                    ranked[0].name + "」。";
+
+            } else {
+
+                note.textContent =
+
+                    county + "於目前評估情境中，" +
+
+                    "13項肇因加權值皆為0，" +
+
+                    "因此不列出前三大風險肇因。";
+
+            }
+
+
+            // 同步更新地圖與排名
+
+            updateMap();
+
+            updateRanking();
+
+        }
+
+
+        // =====================================
+        // 9. 更新全臺風險排名
+        // =====================================
+
+        function updateRanking() {
+
+            const selection = getSelection();
+
+            const rankingList =
+                document.getElementById("rankingList");
+
+            const rankingTag =
+                document.getElementById("rankingTag");
+
+            rankingList.innerHTML = "";
+
+
+            rankingTag.textContent =
+
+                vehicleLabels[selection.vehicle] +
+
+                " / " +
+
+                metricLabels[selection.metric];
+
+
+            const records =
+
+                window.riskData?.[selection.vehicle]
+                                ?.[selection.metric];
+
+
+            if (!records) {
+
+                rankingList.textContent =
+                    "目前尚無排名資料。";
+
+                return;
+
+            }
+
+
+            // 將縣市資料轉為陣列
+
+            const ranking = Object.entries(records)
+
+                .map(function(entry) {
+
+                    return {
+
+                        county: entry[0],
+
+                        score: entry[1].score,
+
+                        rank: entry[1].rank
+
+                    };
+
+                })
+
+                .sort(function(a, b) {
+
+                    return a.rank - b.rank;
+
+                });
+
+
+            // 建立22縣市排名長條圖
+
+            ranking.forEach(function(item) {
+
+                const row = document.createElement("button");
+
+                row.type = "button";
+
+                row.className = "ranking-row";
+
+                if (item.county === selection.county) {
+
+                    row.classList.add("active");
+
+                }
+
+
+                const barWidth =
+
+                    Math.max(0, Math.min(100, item.score * 100));
+
+
+                row.innerHTML = `
+
+                    <div class="ranking-number">
+
+                        ${String(item.rank).padStart(2, "0")}
+
+                    </div>
+
+                    <div class="ranking-county">
+
+                        ${item.county}
+
+                    </div>
+
+                    <div class="ranking-track">
+
+                        <div class="ranking-bar"
+
+                             style="width:${barWidth}%;
+
+                             background:${getRiskColor(item.score)}">
+
+                        </div>
+
+                    </div>
+
+                    <div class="ranking-score">
+
+                        ${item.score.toFixed(4)}
+
+                    </div>
+
+                `;
+
+
+                // 點擊排名可切換縣市
+
+                row.addEventListener("click", function() {
+
+                    selectCounty(item.county);
+
+                });
+
+
+                rankingList.appendChild(row);
+
+            });
+
+        }
+
+
+        // =====================================
+        // 10. 建立臺灣互動式地圖
+        // =====================================
+
+        function initializeMap() {
+
+            if (typeof L === "undefined") {
+
+                mapError =
+                    "地圖元件載入失敗，請確認網路連線。";
+
+                document.getElementById("mapStatus")
+                    .textContent = mapError;
+
+                return;
+
+            }
+
+
+            // 建立 Leaflet 地圖
+
+            map = L.map("map", {
+
+                zoomControl: true,
+
+                scrollWheelZoom: false,
+
+                minZoom: 6,
+
+                maxZoom: 12
+
+            }).setView([23.7, 120.5], 7);
+
+
+            // 使用原本的臺灣縣市行政區界線資料
+
+            fetch(
+                "https://geo.maderaojen.me/datasets/tw-counties/releases/v1/2026-08-07.1/data.geojson"
+            )
+
+                .then(function(response) {
+
+                    if (!response.ok) {
+
+                        throw new Error("地圖下載失敗");
+
+                    }
+
+                    return response.json();
+
+                })
+
+
+                .then(function(geojson) {
+
+                    countyLayer = L.geoJSON(geojson, {
+
+                        style: getCountyStyle,
+
+
+                        onEachFeature: function(feature, layer) {
+
+                            const county = getCountyName(feature);
+
+
+                            // 滑鼠移入顯示縣市名稱及績效值
+
+                            layer.bindTooltip(function() {
+
+                                const selection = getSelection();
+
+                                const record =
+
+                                    window.riskData
+                                        ?.[selection.vehicle]
+                                        ?.[selection.metric]
+                                        ?.[county];
+
+
+                                if (!record) {
+
+                                    return county;
+
+                                }
+
+                                return `
+
+                                    <strong>${county}</strong>
+
+                                    <br>
+
+                                    綜合績效值：${record.score.toFixed(4)}
+
+                                    <br>
+
+                                    全臺排名：第 ${record.rank} 名
+
+                                `;
+
+                            }, {
+
+                                sticky: true,
+
+                                direction: "top"
+
+                            });
+
+
+                            // 滑鼠移入
+
+                            layer.on("mouseover", function() {
+
+                                layer.setStyle({
+
+                                    color: "#315c75",
+
+                                    weight: 2.5,
+
+                                    fillOpacity: 1
+
+                                });
+
+                            });
+
+
+                            // 滑鼠移出
+
+                            layer.on("mouseout", function() {
+
+                                layer.setStyle(
+
+                                    getCountyStyle(feature)
+
+                                );
+
+                            });
+
+
+                            // 點擊縣市
+
+                            layer.on("click", function() {
+
+                                selectCounty(county);
+
+                            });
+
+                        }
+
+                    }).addTo(map);
+
+
+                    // 記錄完整臺灣地圖範圍
+
+                    initialMapBounds = countyLayer.getBounds();
+
+
+                    // 自動調整地圖大小
+
+                    map.fitBounds(initialMapBounds, {
+
+                        padding: [18, 18]
+
+                    });
+
+
+                    // 更新地圖顏色
+
+                    updateMap();
+
+                })
+
+
+                .catch(function(error) {
+
+                    mapError =
+                        "地圖載入失敗，請確認網路連線。";
+
+                    document.getElementById("mapStatus")
+                        .textContent = mapError;
+
+                    console.error(error);
+
+                });
+
+        }
+
+
+        // =====================================
+        // 11. 重設地圖
+        // =====================================
+
+        function resetMap() {
+
+            if (!map) {
+
+                return;
+
+            }
+
+            if (initialMapBounds) {
+
+                map.fitBounds(initialMapBounds, {
+
+                    padding: [18, 18]
+
+                });
+
+            } else {
+
+                map.setView([23.7, 120.5], 7);
+
+            }
+
+        }
+
+
+        // =====================================
+        // 12. 選單自動更新
+        // =====================================
+
+        document.getElementById("county")
+
+            .addEventListener("change", searchRisk);
+
+
+        document.getElementById("vehicle")
+
+            .addEventListener("change", searchRisk);
+
+
+        document.getElementById("metric")
+
+            .addEventListener("change", searchRisk);
+
+
+        // =====================================
+        // 13. 視窗尺寸改變時更新地圖
+        // =====================================
+
+        window.addEventListener("resize", function() {
+
+            if (map) {
+
+                map.invalidateSize();
+
+            }
+
+        });
+
+
+        // =====================================
+        // 14. 啟動平台
+        // =====================================
+
+        initializeMap();
+
+        searchRisk();
+
+    </script>
+
+</body>
+
+</html>
